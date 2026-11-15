@@ -1,22 +1,33 @@
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Client;
+using Microsoft.Extensions.Caching.Memory;
 using System.Data;
 
 [ApiController]
 [Route("api/[controller]")]
 public class BusTripsController : ControllerBase
 {
+    private static readonly ConcurrentDictionary<string, byte> TimetableCacheKeys = new();
+    private static readonly object TimetableCacheSync = new();
+    private static long _timetableCacheVersion;
     private readonly AppDbContext _context;
     private readonly IConfiguration _configuration;
     private readonly SqlConnectionService _sqlService;
+    private readonly IMemoryCache _memoryCache;
 
-    public BusTripsController(AppDbContext context, IConfiguration configuration, SqlConnectionService sqlService)
+    public BusTripsController(
+        AppDbContext context,
+        IConfiguration configuration,
+        SqlConnectionService sqlService,
+        IMemoryCache memoryCache)
     {
         _context = context;
         _configuration = configuration;
         _sqlService = sqlService;
+        _memoryCache = memoryCache;
     }
 
     // [HttpGet]
@@ -241,6 +252,7 @@ public class BusTripsController : ControllerBase
                     command.Parameters.AddWithValue("@Active", model.Active);
 
                     var insertedId = Convert.ToInt32(await command.ExecuteScalarAsync());
+                    EvictTimetableCache();
                     return Ok(new { TripId = insertedId, operatorId = routeOperatorId.Value });
                 }
             }
@@ -298,6 +310,10 @@ public class BusTripsController : ControllerBase
                     command.Parameters.AddWithValue("@UpdatedBy", model.UpdatedBy);
 
                     var rowsAffected = await command.ExecuteNonQueryAsync();
+                    if (rowsAffected > 0)
+                    {
+                        EvictTimetableCache();
+                    }
                     return Ok(new { RowsAffected = rowsAffected, operatorId = routeTripOperatorId.Value });
                 }
             }
@@ -388,41 +404,36 @@ public class BusTripsController : ControllerBase
     {
         try
         {
-            var trips = new List<object>();
+            var cacheKey = $"timetable_{fromId}_{toId}_{departureDate:yyyy-MM-dd}";
+            if (_memoryCache.TryGetValue(cacheKey, out List<TimetableSearchRowDto>? cachedTrips))
+            {
+                return Ok(cachedTrips);
+            }
+
+            var cacheVersion = Volatile.Read(ref _timetableCacheVersion);
+            var trips = new List<TimetableSearchRowDto>();
             using (var conn = await GetSqlConnection())
             using (var command = new SqlCommand(@"
                 SELECT 
-                    FORMAT(GETDATE(), 'MMM d, yyyy') AS FormattedDate,
                     RT.TripId,
                     RT.RouteId,
                     CASE WHEN RT.Notes LIKE '%Daily%' THEN DATEADD(SECOND, DATEDIFF(SECOND, 0, CAST(RT.DepartureDateTime AS time)), CAST(@DepartureDate AS datetime)) ELSE RT.DepartureDateTime END AS DepartureDateTime,
                     RT.ArrivalDateTime,
                     RT.Price,
-                    RT.CreatedBy,
-                    RT.CreatedDate,
-                    RT.UpdatedBy,
-                    RT.UpdatedDate,
                     RT.Notes,
                     RT.Active,
-                    R.RouteId AS Route_RouteId,
-                    O.OperatorId AS Operator_OperatorId,
                     O.Name AS OperatorName,
-                    t.Name AS DestinationTown,
-                    toL.Name AS DestinationBusStation,
-                    frT.Name AS FromTown,
-                    toL.Name AS FromBusStation
+                    CASE WHEN (CASE WHEN RT.Notes LIKE '%Daily%' THEN DATEADD(SECOND, DATEDIFF(SECOND, 0, CAST(RT.DepartureDateTime AS time)), CAST(@DepartureDate AS datetime)) ELSE RT.DepartureDateTime END) < GETDATE() THEN 'Departed' ELSE 'Available' END AS Status
                 FROM [dbo].[RouteTrip] RT
                 INNER JOIN [ROUTE] R ON RT.RouteId = R.RouteId
                 INNER JOIN Operator O ON O.OperatorId = R.OperatorId
-                INNER JOIN [Location] toL on r.ToId = toL.LocationId
+                INNER JOIN [Location] toL ON R.ToId = toL.LocationId
                 INNER JOIN [Location] fromL on r.FromId = fromL.LocationId
-                INNER JOIN [Town] T ON T.TownId = toL.TownId
-                INNER JOIN [Town] frT ON frT.TownId = fromL.TownId
                 WHERE 
-                (CAST(RT.DepartureDateTime AS DATE) = CAST(@DepartureDate AS DATE) OR RT.Notes LIKE '%Daily%')
-                AND rt.Active = 1
-                AND fromL.TownId IN (SELECT TownId FROM LOCATION WHERE LocationId = @FromId) 
-                AND toL.TownId IN (SELECT TownId FROM LOCATION WHERE LocationId = @ToId)
+                    (CAST(RT.DepartureDateTime AS DATE) = CAST(@DepartureDate AS DATE) OR RT.Notes LIKE '%Daily%')
+                    AND RT.Active = 1
+                    AND fromL.TownId IN (SELECT TownId FROM LOCATION WHERE LocationId = @FromId)
+                    AND toL.TownId IN (SELECT TownId FROM LOCATION WHERE LocationId = @ToId)
                 ORDER BY DATEADD(SECOND, DATEDIFF(SECOND, 0, CAST(RT.DepartureDateTime AS time)), CAST(@DepartureDate AS datetime)) ASC
             ", conn))
             {
@@ -434,28 +445,37 @@ public class BusTripsController : ControllerBase
                 {
                     while (await reader.ReadAsync())
                     {
-                        trips.Add(new
+                        trips.Add(new TimetableSearchRowDto
                         {
-                            FormattedDate = reader.GetString(0),
-                            TripId = reader.GetInt32(1),
-                            RouteId = reader.GetInt32(2),
-                            DepartureDateTime = reader.GetDateTime(3),
-                            ArrivalDateTime = reader.GetDateTime(4),
-                            Price = reader.GetDecimal(5),
-                            CreatedBy = reader.GetInt32(6),
-                            CreatedDate = reader.GetDateTime(7),
-                            UpdatedBy = reader.IsDBNull(8) ? (int?)null : reader.GetInt32(8),
-                            UpdatedDate = reader.IsDBNull(9) ? (DateTime?)null : reader.GetDateTime(9),
-                            Notes = reader.IsDBNull(10) ? null : reader.GetString(10),
-                            Active = reader.GetBoolean(11),
-                            Route_RouteId = reader.GetInt32(12),
-                            Operator_OperatorId = reader.GetInt32(13),
-                            OperatorName = reader.GetString(14),
-                            DestinationTown = reader.GetString(15),
-                            DestinationBusStation = reader.GetString(16)    
-
+                            TripId = reader.GetInt32(0),
+                            RouteId = reader.GetInt32(1),
+                            DepartureDateTime = reader.GetDateTime(2),
+                            ArrivalDateTime = reader.GetDateTime(3),
+                            Price = reader.GetDecimal(4),
+                            Notes = reader.IsDBNull(5) ? null : reader.GetString(5),
+                            Active = reader.GetBoolean(6),
+                            OperatorName = reader.GetString(7),
+                            Status = reader.GetString(8)
                         });
                     }
+                }
+            }
+
+            var cacheOptions = new MemoryCacheEntryOptions()
+                .SetAbsoluteExpiration(TimeSpan.FromSeconds(30))
+                .RegisterPostEvictionCallback(static (key, _, _, _) =>
+                {
+                    if (key is string evictedKey)
+                    {
+                        TimetableCacheKeys.TryRemove(evictedKey, out _);
+                    }
+                });
+            lock (TimetableCacheSync)
+            {
+                if (cacheVersion == _timetableCacheVersion)
+                {
+                    TimetableCacheKeys.TryAdd(cacheKey, 0);
+                    _memoryCache.Set(cacheKey, trips, cacheOptions);
                 }
             }
             return Ok(trips);
@@ -558,6 +578,18 @@ public class BusTripsController : ControllerBase
         }
     }
 
+    private void EvictTimetableCache()
+    {
+        lock (TimetableCacheSync)
+        {
+            Interlocked.Increment(ref _timetableCacheVersion);
+            foreach (var cacheKey in TimetableCacheKeys.Keys)
+            {
+                _memoryCache.Remove(cacheKey);
+            }
+        }
+    }
+
     [HttpPost("InsertRouteTripTicketPrice")]
     public async Task<IActionResult> InsertRouteTripTicketPrice([FromBody] RouteTripTicketPriceInsertModel model)
     {
@@ -633,6 +665,19 @@ public class BusTripsController : ControllerBase
             return StatusCode(500, new { error = "An unexpected error occurred.", details = ex.Message });
         }
     }
+}
+
+public sealed class TimetableSearchRowDto
+{
+    public int TripId { get; init; }
+    public int RouteId { get; init; }
+    public DateTime DepartureDateTime { get; init; }
+    public DateTime ArrivalDateTime { get; init; }
+    public decimal Price { get; init; }
+    public string? Notes { get; init; }
+    public bool Active { get; init; }
+    public required string OperatorName { get; init; }
+    public required string Status { get; init; }
 }
 
 // Place this model in the same file or in a shared models file

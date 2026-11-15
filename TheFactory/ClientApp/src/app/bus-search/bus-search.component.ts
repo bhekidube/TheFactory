@@ -5,6 +5,7 @@ import { animate, state, style, transition, trigger } from '@angular/animations'
 import { environment } from '../../environments/environment';
 import { AuthService } from '../services/auth.service';
 import { TableSortController } from '../table-sorting';
+import { BusSearchService } from './bus-search.service';
 
 type ScheduleColumn = 'bus' | 'departure' | 'price' | 'action';
 type ScheduleColumnVisibility = Record<ScheduleColumn, boolean>;
@@ -117,6 +118,7 @@ export class BusSearchComponent implements OnInit {
 
   constructor(
     private http: HttpClient,
+    private readonly busSearchService: BusSearchService,
     private readonly authService: AuthService,
     private readonly router: Router
   ) {}
@@ -335,13 +337,11 @@ export class BusSearchComponent implements OnInit {
       this.showForm = false;
     }
     const departureDate = this.dateInput;
-    this.http.get<any[]>(`${environment.apiBaseUrl}/api/BusTrips/GetRouteTrips`, {
-      params: {
-        departureDate,
-        fromId: this.selectedFrom.locationID,
-        toId: this.selectedTo.locationID
-      }
-    }).subscribe(results => {
+    this.busSearchService.getRouteTrips(
+      this.selectedFrom.locationID,
+      this.selectedTo.locationID,
+      departureDate
+    ).subscribe(results => {
       this.searchResults = results;
     }, error => {
       this.searchResults = [];
@@ -349,11 +349,19 @@ export class BusSearchComponent implements OnInit {
     });
   }
 
+  trackByTripId(_index: number, row: any): number {
+    return row.tripId;
+  }
+
   isSoldOut(row: any): boolean {
     return row?.isSoldOut === true || row?.soldOut === true || row?.availableSeats === 0;
   }
 
   isDeparted(row: any): boolean {
+    if (row?.status === 'Departed') {
+      return true;
+    }
+
     if (!row?.departureDateTime) {
       return false;
     }

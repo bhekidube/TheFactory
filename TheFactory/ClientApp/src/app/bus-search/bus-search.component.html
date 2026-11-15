@@ -180,7 +180,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let row of searchResults | tableSort: tableSort.sortColumn:tableSort.sortDirection; let i = index" [class.alt-row]="i % 2 === 1">
+          <tr *ngFor="let row of searchResults | tableSort: tableSort.sortColumn:tableSort.sortDirection; let i = index; trackBy: trackByTripId" [class.alt-row]="i % 2 === 1">
             <td *ngIf="isColumnVisible('bus')" class="col-bus" data-label="Bus" [style.width.%]="getColumnWidth('bus')">
               <a
                 *ngIf="isSystemAdmin; else busNameText"
