@@ -341,9 +341,9 @@ export class BusSearchComponent implements OnInit {
       this.selectedFrom.locationID,
       this.selectedTo.locationID,
       departureDate
-    ).subscribe(results => {
+    ).subscribe((results: any[]) => {
       this.searchResults = results;
-    }, error => {
+    }, (error: unknown) => {
       this.searchResults = [];
       // Optionally handle error
     });
