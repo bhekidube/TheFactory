@@ -188,7 +188,7 @@
                 [routerLink]="['/operator-admin', row.operatorName]">{{ row.operatorName }}</a>
               <ng-template #busNameText>{{ row.operatorName }}</ng-template>
             </td>
-            <td *ngIf="isColumnVisible('departure')" class="col-departure" data-label="Departure" [style.width.%]="getColumnWidth('departure')">
+            <td *ngIf="isColumnVisible('departure')" class="col-departure" [class.is-editing-departure]="isSystemAdmin && editingDepartureTripId === row.tripId" data-label="Departure" [style.width.%]="getColumnWidth('departure')">
               <ng-container *ngIf="isSystemAdmin && editingDepartureTripId === row.tripId; else departureDisplay">
                 <input
                   class="departure-edit-input"

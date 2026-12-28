@@ -702,6 +702,7 @@
 }
 
 .departure-edit-input {
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
   padding: 0.3rem;
@@ -1059,6 +1060,16 @@
   .screenshot-table .col-action {
     width: 100%;
     text-align: left;
+  }
+
+  .is-editing-departure {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .departure-edit-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
   }
 
   .screenshot-table .col-price .price-edit-form {

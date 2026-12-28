@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Client;
 using Microsoft.Extensions.Caching.Memory;
 using System.Data;
+using TheFactory.Services;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -17,17 +18,23 @@ public class BusTripsController : ControllerBase
     private readonly IConfiguration _configuration;
     private readonly SqlConnectionService _sqlService;
     private readonly IMemoryCache _memoryCache;
+    private readonly IScheduleSettingsService _scheduleSettingsService;
+    private readonly ILogger<BusTripsController> _logger;
 
     public BusTripsController(
         AppDbContext context,
         IConfiguration configuration,
         SqlConnectionService sqlService,
-        IMemoryCache memoryCache)
+        IMemoryCache memoryCache,
+        IScheduleSettingsService scheduleSettingsService,
+        ILogger<BusTripsController> logger)
     {
         _context = context;
         _configuration = configuration;
         _sqlService = sqlService;
         _memoryCache = memoryCache;
+        _scheduleSettingsService = scheduleSettingsService;
+        _logger = logger;
     }
 
     // [HttpGet]
@@ -270,7 +277,9 @@ public class BusTripsController : ControllerBase
     }
 
     [HttpPut("UpdateRouteTrip")]
-    public async Task<IActionResult> UpdateRouteTrip([FromBody] RouteTripUpdateModel model)
+    public async Task<IActionResult> UpdateRouteTrip(
+        [FromBody] RouteTripUpdateModel model,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -282,10 +291,14 @@ public class BusTripsController : ControllerBase
                     return BadRequest(new { error = "The selected trip does not exist." });
                 }
 
-                var validationResult = await ValidateCurrentOperatorAsync(conn, model.UpdatedBy, routeTripOperatorId.Value, "Route trip update");
-                if (validationResult != null)
+                var isSystemAdmin = await _scheduleSettingsService.IsSystemAdminAsync(model.UpdatedBy, cancellationToken);
+                if (!isSystemAdmin)
                 {
-                    return validationResult;
+                    var validationResult = await ValidateCurrentOperatorAsync(conn, model.UpdatedBy, routeTripOperatorId.Value, "Route trip update");
+                    if (validationResult != null)
+                    {
+                        return validationResult;
+                    }
                 }
 
                 using (var command = new SqlCommand(@"
@@ -320,11 +333,13 @@ public class BusTripsController : ControllerBase
         }
         catch (SqlException ex)
         {
-            return StatusCode(500, new { error = "A database error occurred.", details = ex.Message });
+            _logger.LogError(ex, "Database error updating route trip {TripId}", model.TripId);
+            return StatusCode(500, new { error = "A database error occurred." });
         }
         catch (Exception ex)
         {
-            return StatusCode(500, new { error = "An unexpected error occurred.", details = ex.Message });
+            _logger.LogError(ex, "Unexpected error updating route trip {TripId}", model.TripId);
+            return StatusCode(500, new { error = "An unexpected error occurred." });
         }
     }
 

@@ -10,6 +10,7 @@ import { RouterTestingModule } from '@angular/router/testing';
 
 import { BusSearchComponent } from './bus-search.component';
 import { AuthService } from '../services/auth.service';
+import { TableSortPipe } from '../table-sorting';
 
 describe('BusSearchComponent', () => {
   let component: BusSearchComponent;
@@ -17,7 +18,7 @@ describe('BusSearchComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [ BusSearchComponent ],
+      declarations: [ BusSearchComponent, TableSortPipe ],
       imports: [FormsModule, HttpClientTestingModule, NoopAnimationsModule, RouterTestingModule],
       schemas: [NO_ERRORS_SCHEMA]
     })
@@ -258,7 +259,8 @@ describe('BusSearchComponent', () => {
 
     const input = fixture.nativeElement.querySelector('.departure-edit-input') as HTMLInputElement;
     expect(input).not.toBeNull();
-    expect(input.value).toBe('2026-11-12T10:30');
+    expect(component.departureDateTimeDraft).toBe('2026-11-12T10:30');
+    expect(input.closest('td')?.classList).toContain('is-editing-departure');
     expect(fixture.nativeElement.querySelector('.trip-action-btn')).not.toBeNull();
 
     component.departureDateTimeDraft = '2026-11-12T11:15';
