@@ -349,6 +349,9 @@
             <th class="sortable-header" [attr.aria-sort]="tableSort.getAriaSort('grade', 'classes')">
               <button type="button" class="table-sort-button" (click)="tableSort.sortGrid('grade', 'classes')">Grade <span class="sort-indicator" aria-hidden="true">{{ tableSort.getSortIndicator('grade', 'classes') }}</span></button>
             </th>
+            <th class="sortable-header" [attr.aria-sort]="tableSort.getAriaSort('academicYear', 'classes')">
+              <button type="button" class="table-sort-button" (click)="tableSort.sortGrid('academicYear', 'classes')">ClassYear <span class="sort-indicator" aria-hidden="true">{{ tableSort.getSortIndicator('academicYear', 'classes') }}</span></button>
+            </th>
             <th class="sortable-header" [attr.aria-sort]="tableSort.getAriaSort('teacherName', 'classes')">
               <button type="button" class="table-sort-button" (click)="tableSort.sortGrid('teacherName', 'classes')">Teacher <span class="sort-indicator" aria-hidden="true">{{ tableSort.getSortIndicator('teacherName', 'classes') }}</span></button>
             </th>
@@ -367,6 +370,7 @@
                 [routerLink]="['/school/admin/classes', schoolClass.id]">{{ schoolClass.name }}</a>
             </td>
             <td>{{ schoolClass.grade }}</td>
+            <td>{{ schoolClass.academicYear }}</td>
             <td>{{ schoolClass.teacherName || ('User #' + schoolClass.teacherId) }}</td>
             <td>{{ schoolClass.learnerIds.length }}</td>
             <td class="actions-col text-end">
