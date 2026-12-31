@@ -63,7 +63,11 @@ describe('LearnerManagementComponent sorting', () => {
     component.className = 'Room 1';
     component.selectedGrade = 'Grade 1';
     component.selectedTeacher = { teacherId: 3, name: 'Teacher', email: '', role: 'Teacher' };
-    expect(component.isClassFormSubmittable).toBeFalse();
+    component.saveClass();
+
+    expect(component.isAcademicYearValid).toBeFalse();
+    expect(component.errorMessage).toBe('Select a valid academic year.');
+    expect(learnerService.createClass).not.toHaveBeenCalled();
   });
 
   it('sends the selected year and switches the grid filter to the saved class year', () => {

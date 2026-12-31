@@ -183,22 +183,18 @@ export class LearnerManagementComponent implements OnInit {
     this.classNameTouched = true;
   }
 
-  get isClassFormSubmittable(): boolean {
-    if (this.creatingClass) {
-      return false;
-    }
-
-    return this.isClassNameValid
-      && this.selectedGrade.trim().length > 0
-      && this.isAcademicYearValid
-      && !!this.selectedTeacher
-      && this.selectedTeacher.teacherId > 0;
-  }
-
   get isAcademicYearValid(): boolean {
     return Number.isInteger(this.selectedAcademicYear)
       && this.selectedAcademicYear >= 1900
       && this.selectedAcademicYear <= 9999;
+  }
+
+  get showClassGradeValidationError(): boolean {
+    return this.classFormSubmitted && !this.selectedGrade.trim();
+  }
+
+  get showClassTeacherValidationError(): boolean {
+    return this.classFormSubmitted && (!this.selectedTeacher || this.selectedTeacher.teacherId <= 0);
   }
 
   get showAcademicYearValidationError(): boolean {

@@ -317,6 +317,7 @@
         <label class="class-year-filter">
           <span>Year</span>
           <select
+            name="classYearFilter"
             aria-label="Filter classes by year"
             [(ngModel)]="selectedClassYear"
             (ngModelChange)="onClassYearChange()">
@@ -547,7 +548,7 @@
     <div class="panel">
       <h3>{{ editingClassId ? 'Edit Class' : 'Add Class' }}</h3>
 
-      <form (ngSubmit)="saveClass()" class="score-form">
+      <form (ngSubmit)="saveClass()" class="score-form" novalidate>
         <label>
           Class Name
           <input
@@ -566,10 +567,17 @@
 
         <label>
           Grade
-          <select name="classGrade" [(ngModel)]="selectedGrade" required>
+          <select
+            name="classGrade"
+            [(ngModel)]="selectedGrade"
+            [attr.aria-invalid]="showClassGradeValidationError"
+            required>
             <option value="">Select a grade</option>
             <option *ngFor="let grade of gradeOptions" [value]="grade">{{ grade }}</option>
           </select>
+          <div class="field-error" *ngIf="showClassGradeValidationError">
+            Class grade is required.
+          </div>
         </label>
 
         <label>
@@ -596,10 +604,14 @@
             name="teacherSearch"
             [(ngModel)]="teacherSearchTerm"
             (ngModelChange)="searchTeachers()"
+            [attr.aria-invalid]="showClassTeacherValidationError"
             placeholder="Search teacher/staff by name or email"
             required
           />
         </label>
+        <div class="field-error" *ngIf="showClassTeacherValidationError">
+          Select a teacher from the search results.
+        </div>
         <div class="lookup-results" *ngIf="teacherLookupResults.length > 0">
           <button
             type="button"
@@ -644,7 +656,7 @@
         </div>
 
         <div class="panel-actions">
-          <button type="submit" class="primary-btn" [disabled]="!isClassFormSubmittable">
+          <button type="submit" class="primary-btn" [disabled]="creatingClass">
             {{ creatingClass ? 'Saving...' : (editingClassId ? 'Save Changes' : 'Create Class') }}
           </button>
           <button type="button" class="secondary-btn" [disabled]="creatingClass" (click)="closeClassForm()">
