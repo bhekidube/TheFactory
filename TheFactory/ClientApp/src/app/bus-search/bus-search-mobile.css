@@ -1,0 +1,52 @@
+@media (max-width: 768px) {
+  .schedule-results-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .schedule-results-table td {
+    width: auto !important;
+    border: 0;
+    padding: 0.35rem 0.62rem;
+  }
+
+  .schedule-results-table td::before,
+  .schedule-results-table .departure-line-break {
+    display: none;
+  }
+
+  .schedule-results-table .col-bus {
+    order: 1;
+    flex: 1 1 0%;
+    font-weight: 700;
+  }
+
+  .schedule-results-table .col-price {
+    order: 2;
+    flex: 0 0 auto;
+    text-align: right;
+    font-weight: 700;
+  }
+
+  .schedule-results-table .price-edit-trigger {
+    width: auto;
+  }
+
+  .schedule-results-table .col-departure {
+    order: 3;
+    flex: 0 0 100%;
+    display: block;
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid #edf1f7;
+  }
+
+  .schedule-results-table .departure-time::before {
+    content: ' · ';
+  }
+
+  .schedule-results-table .col-action {
+    order: 4;
+    flex: 0 0 100%;
+  }
+}

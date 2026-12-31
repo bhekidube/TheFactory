@@ -1068,10 +1068,6 @@
     overflow-wrap: anywhere;
   }
 
-  .screenshot-table td[class] {
-    text-align: left;
-  }
-
   .screenshot-table td:last-child {
     border-bottom: none;
   }

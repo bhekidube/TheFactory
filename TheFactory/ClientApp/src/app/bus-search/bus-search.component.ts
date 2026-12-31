@@ -50,7 +50,7 @@ const DEFAULT_PAST_TRIP_COLUMNS: PastTripColumnVisibility = {
 @Component({
   selector: 'app-bus-search',
   templateUrl: './bus-search.component.html',
-  styleUrls: ['./bus-search.component.css'],
+  styleUrls: ['./bus-search.component.css', './bus-search-mobile.css'],
   animations: [
     trigger('slideToggle', [
       state('closed', style({

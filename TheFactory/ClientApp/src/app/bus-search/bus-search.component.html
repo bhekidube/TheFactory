@@ -164,7 +164,7 @@
       <p *ngIf="columnVisibilityError" class="schedule-column-error" role="alert">
         {{ columnVisibilityError }}
       </p>
-      <table *ngIf="columnVisibilityLoaded" class="screenshot-table">
+      <table *ngIf="columnVisibilityLoaded" class="screenshot-table schedule-results-table">
         <thead>
           <tr>
             <th *ngIf="isColumnVisible('bus')" scope="col" class="col-bus sortable-header" [style.width.%]="getColumnWidth('bus')" [attr.aria-sort]="tableSort.getAriaSort('operatorName')">
@@ -219,10 +219,10 @@
                   class="departure-edit-trigger"
                   aria-label="Edit departure date and time"
                   (click)="startDepartureEdit(row)">
-                  {{ row.departureDateTime | date:'EEE, d MMM' }}<br>{{ row.departureDateTime | date:'HH:mm' }}
+                  <span>{{ row.departureDateTime | date:'EEE, d MMM' }}</span><br class="departure-line-break"><span class="departure-time">{{ row.departureDateTime | date:'HH:mm' }}</span>
                 </button>
                 <ng-template #departureText>
-                  {{ row.departureDateTime | date:'EEE, d MMM' }}<br>{{ row.departureDateTime | date:'HH:mm' }}
+                  <span>{{ row.departureDateTime | date:'EEE, d MMM' }}</span><br class="departure-line-break"><span class="departure-time">{{ row.departureDateTime | date:'HH:mm' }}</span>
                 </ng-template>
               </ng-template>
             </td>
