@@ -289,6 +289,108 @@
       </table>
       <div class="screenshot-tip"></div>
     </div>
+    <section
+      *ngIf="showPastTrips"
+      class="screenshot-table-container mt-3"
+      aria-labelledby="past-trips-title"
+      [attr.aria-busy]="isLoadingPastTrips">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <div>
+          <h2 id="past-trips-title">My Past Trips</h2>
+          <p>Read-only ticket history from the last ten years.</p>
+        </div>
+        <button
+          type="button"
+          class="departure-edit-button"
+          [disabled]="isLoadingPastTrips"
+          (click)="refreshPastTrips()">
+          {{ isLoadingPastTrips ? 'Loading…' : 'Refresh' }}
+        </button>
+      </div>
+      <fieldset class="schedule-column-controls">
+        <legend>Past-trip columns</legend>
+        <label *ngFor="let column of pastTripColumns">
+          <input
+            type="checkbox"
+            [checked]="isPastTripColumnVisible(column.key)"
+            [disabled]="isOnlyVisiblePastTripColumn(column.key)"
+            (change)="onPastTripColumnVisibilityChange(column.key, $event)" />
+          {{ column.label }}
+        </label>
+      </fieldset>
+      <p *ngIf="pastTripColumnsError" class="schedule-column-error" role="alert">
+        {{ pastTripColumnsError }}
+      </p>
+      <p *ngIf="isLoadingPastTrips" class="schedule-column-status" role="status">
+        Loading your past trips...
+      </p>
+      <p *ngIf="pastTripsError" class="schedule-column-error" role="alert">
+        {{ pastTripsError }}
+      </p>
+      <p *ngIf="pastTripsLoaded && !pastTrips.length && !pastTripsError" class="schedule-column-status" role="status">
+        No ticketed trips were found for this date range.
+      </p>
+      <table *ngIf="pastTripsLoaded && pastTrips.length" class="screenshot-table past-trips-table">
+        <thead>
+          <tr>
+            <th *ngIf="isPastTripColumnVisible('serviceDate')" scope="col" class="sortable-header" [attr.aria-sort]="pastTripsTableSort.getAriaSort('serviceDate')">
+              <button type="button" class="table-sort-button" (click)="pastTripsTableSort.sortGrid('serviceDate')">SERVICE DATE <span class="sort-indicator" aria-hidden="true">{{ pastTripsTableSort.getSortIndicator('serviceDate') }}</span></button>
+            </th>
+            <th *ngIf="isPastTripColumnVisible('operatorName')" scope="col" class="sortable-header" [attr.aria-sort]="pastTripsTableSort.getAriaSort('operatorName')">
+              <button type="button" class="table-sort-button" (click)="pastTripsTableSort.sortGrid('operatorName')">BUS <span class="sort-indicator" aria-hidden="true">{{ pastTripsTableSort.getSortIndicator('operatorName') }}</span></button>
+            </th>
+            <th *ngIf="isPastTripColumnVisible('origin')" scope="col" class="sortable-header" [attr.aria-sort]="pastTripsTableSort.getAriaSort('origin')">
+              <button type="button" class="table-sort-button" (click)="pastTripsTableSort.sortGrid('origin')">ROUTE <span class="sort-indicator" aria-hidden="true">{{ pastTripsTableSort.getSortIndicator('origin') }}</span></button>
+            </th>
+            <th *ngIf="isPastTripColumnVisible('scheduledDepartureDateTime')" scope="col" class="sortable-header" [attr.aria-sort]="pastTripsTableSort.getAriaSort('scheduledDepartureDateTime')">
+              <button type="button" class="table-sort-button" (click)="pastTripsTableSort.sortGrid('scheduledDepartureDateTime')">SCHEDULED DEPARTURE <span class="sort-indicator" aria-hidden="true">{{ pastTripsTableSort.getSortIndicator('scheduledDepartureDateTime') }}</span></button>
+            </th>
+            <th *ngIf="isPastTripColumnVisible('actualDepartureDateTime')" scope="col" class="sortable-header" [attr.aria-sort]="pastTripsTableSort.getAriaSort('actualDepartureDateTime')">
+              <button type="button" class="table-sort-button" (click)="pastTripsTableSort.sortGrid('actualDepartureDateTime')">ACTUAL DEPARTURE <span class="sort-indicator" aria-hidden="true">{{ pastTripsTableSort.getSortIndicator('actualDepartureDateTime') }}</span></button>
+            </th>
+            <th *ngIf="isPastTripColumnVisible('actualArrivalDateTime')" scope="col" class="sortable-header" [attr.aria-sort]="pastTripsTableSort.getAriaSort('actualArrivalDateTime')">
+              <button type="button" class="table-sort-button" (click)="pastTripsTableSort.sortGrid('actualArrivalDateTime')">ACTUAL ARRIVAL <span class="sort-indicator" aria-hidden="true">{{ pastTripsTableSort.getSortIndicator('actualArrivalDateTime') }}</span></button>
+            </th>
+            <th *ngIf="isPastTripColumnVisible('price')" scope="col" class="sortable-header" [attr.aria-sort]="pastTripsTableSort.getAriaSort('price')">
+              <button type="button" class="table-sort-button" (click)="pastTripsTableSort.sortGrid('price')">PRICE <span class="sort-indicator" aria-hidden="true">{{ pastTripsTableSort.getSortIndicator('price') }}</span></button>
+            </th>
+            <th *ngIf="isPastTripColumnVisible('status')" scope="col" class="sortable-header" [attr.aria-sort]="pastTripsTableSort.getAriaSort('status')">
+              <button type="button" class="table-sort-button" (click)="pastTripsTableSort.sortGrid('status')">RECORD <span class="sort-indicator" aria-hidden="true">{{ pastTripsTableSort.getSortIndicator('status') }}</span></button>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            *ngFor="let trip of pastTrips | tableSort: pastTripsTableSort.sortColumn:pastTripsTableSort.sortDirection; let i = index; trackBy: trackByTicketId"
+            [class.alt-row]="i % 2 === 1">
+            <td *ngIf="isPastTripColumnVisible('serviceDate')" data-label="Service date">
+              {{ trip.serviceDate | date:'d MMM y' }}
+            </td>
+            <td *ngIf="isPastTripColumnVisible('operatorName')" data-label="Bus">
+              {{ trip.operatorName }}
+            </td>
+            <td *ngIf="isPastTripColumnVisible('origin')" data-label="Route">
+              {{ trip.origin }} → {{ trip.destination }}
+            </td>
+            <td *ngIf="isPastTripColumnVisible('scheduledDepartureDateTime')" data-label="Scheduled departure">
+              {{ trip.scheduledDepartureDateTime | date:'d MMM y, HH:mm' }}
+            </td>
+            <td *ngIf="isPastTripColumnVisible('actualDepartureDateTime')" data-label="Actual departure">
+              {{ trip.actualDepartureDateTime ? (trip.actualDepartureDateTime | date:'d MMM y, HH:mm') : '—' }}
+            </td>
+            <td *ngIf="isPastTripColumnVisible('actualArrivalDateTime')" data-label="Actual arrival">
+              {{ trip.actualArrivalDateTime ? (trip.actualArrivalDateTime | date:'d MMM y, HH:mm') : '—' }}
+            </td>
+            <td *ngIf="isPastTripColumnVisible('price')" data-label="Price">
+              R {{ trip.price | number:'1.2-2' }}
+            </td>
+            <td *ngIf="isPastTripColumnVisible('status')" data-label="Record">
+              {{ trip.status }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
   </div>
 
   <aside class="auth-column">
@@ -302,7 +404,12 @@
       <h2 id="account-card-title">Welcome back, {{ signedInUserName }}</h2>
       <p class="account-card-role">{{ signedInUserRole }}</p>
       <p class="account-card-message">You are signed in and ready to search bus schedules.</p>
-      <button type="button" class="account-logout-btn" (click)="logout()">Log out</button>
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="button" class="trip-action-btn" (click)="togglePastTrips()">
+          {{ showPastTrips ? 'Hide Past Trips' : 'My Past Trips' }}
+        </button>
+        <button type="button" class="account-logout-btn mt-0" (click)="logout()">Log out</button>
+      </div>
     </section>
     <section class="account-card account-sidebar transit-marquee-card" aria-labelledby="transit-marquee-title">
       <div class="transit-marquee-heading">

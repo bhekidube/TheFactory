@@ -1,4 +1,6 @@
+using System.IdentityModel.Tokens.Jwt;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using TheFactory.Contracts;
 using TheFactory.Services;
 
@@ -21,6 +23,7 @@ public sealed class ScheduleSettingsController(IScheduleSettingsService schedule
 
     /// <summary>Updates the globally shared timetable column visibility settings.</summary>
     [HttpPut("columns")]
+    [Authorize]
     [ProducesResponseType(typeof(ScheduleColumnVisibilityResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -28,7 +31,8 @@ public sealed class ScheduleSettingsController(IScheduleSettingsService schedule
         [FromBody] UpdateScheduleColumnVisibilityRequest request,
         CancellationToken cancellationToken)
     {
-        if (!TryGetRequestUserId(out var userId) ||
+        if (!int.TryParse(User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var userId) ||
+            userId <= 0 ||
             !await scheduleSettingsService.IsSystemAdminAsync(userId, cancellationToken))
         {
             return Forbid();
@@ -49,13 +53,5 @@ public sealed class ScheduleSettingsController(IScheduleSettingsService schedule
             request.Departure,
             request.Price,
             request.Action));
-    }
-
-    private bool TryGetRequestUserId(out int userId)
-    {
-        userId = 0;
-        return Request.Headers.TryGetValue("X-User-Id", out var userIdHeader)
-            && int.TryParse(userIdHeader.FirstOrDefault(), out userId)
-            && userId > 0;
     }
 }

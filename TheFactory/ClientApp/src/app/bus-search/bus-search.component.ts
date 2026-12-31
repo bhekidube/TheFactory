@@ -9,6 +9,43 @@ import { BusSearchService } from './bus-search.service';
 
 type ScheduleColumn = 'bus' | 'departure' | 'price' | 'action';
 type ScheduleColumnVisibility = Record<ScheduleColumn, boolean>;
+type PastTripColumn =
+  | 'serviceDate'
+  | 'operatorName'
+  | 'origin'
+  | 'scheduledDepartureDateTime'
+  | 'actualDepartureDateTime'
+  | 'actualArrivalDateTime'
+  | 'price'
+  | 'status';
+type PastTripColumnVisibility = Record<PastTripColumn, boolean>;
+
+interface PastTripRow {
+  ticketId: number;
+  travelerUserId: number;
+  tripId: number;
+  serviceDate: string;
+  operatorName: string;
+  origin: string;
+  destination: string;
+  scheduledDepartureDateTime: string;
+  scheduledArrivalDateTime: string;
+  actualDepartureDateTime: string | null;
+  actualArrivalDateTime: string | null;
+  price: number;
+  status: string;
+}
+
+const DEFAULT_PAST_TRIP_COLUMNS: PastTripColumnVisibility = {
+  serviceDate: true,
+  operatorName: true,
+  origin: true,
+  scheduledDepartureDateTime: true,
+  actualDepartureDateTime: true,
+  actualArrivalDateTime: true,
+  price: true,
+  status: true
+};
 
 @Component({
   selector: 'app-bus-search',
@@ -34,6 +71,7 @@ type ScheduleColumnVisibility = Record<ScheduleColumn, boolean>;
 })
 export class BusSearchComponent implements OnInit {
   private readonly columnVisibilityApiUrl = `${environment.apiBaseUrl}/api/ScheduleSettings/columns`;
+  private readonly pastTripsApiUrl = `${environment.apiBaseUrl}/api/me/trips`;
   private readonly columnWidths: Record<ScheduleColumn, number> = {
     bus: 38,
     departure: 18,
@@ -50,6 +88,24 @@ export class BusSearchComponent implements OnInit {
   columnVisibilityLoaded = false;
   isSavingColumnVisibility = false;
   columnVisibilityError: string | null = null;
+  readonly pastTripsTableSort = new TableSortController();
+  pastTripColumnVisibility: PastTripColumnVisibility = { ...DEFAULT_PAST_TRIP_COLUMNS };
+  pastTrips: PastTripRow[] = [];
+  showPastTrips = false;
+  isLoadingPastTrips = false;
+  pastTripsLoaded = false;
+  pastTripsError: string | null = null;
+  pastTripColumnsError: string | null = null;
+  readonly pastTripColumns: ReadonlyArray<{ key: PastTripColumn; label: string }> = [
+    { key: 'serviceDate', label: 'Service date' },
+    { key: 'operatorName', label: 'Bus operator' },
+    { key: 'origin', label: 'Route' },
+    { key: 'scheduledDepartureDateTime', label: 'Scheduled departure' },
+    { key: 'actualDepartureDateTime', label: 'Actual departure' },
+    { key: 'actualArrivalDateTime', label: 'Actual arrival' },
+    { key: 'price', label: 'Price' },
+    { key: 'status', label: 'Record' }
+  ];
   showZimraForm = false;
   showForm = true;
   hasSearched = false;
@@ -166,6 +222,7 @@ export class BusSearchComponent implements OnInit {
 
   ngOnInit() {
     this.loadColumnVisibilityPreferences();
+    this.loadPastTripColumnPreferences();
     setInterval(() => this.updateMessage(), 10000);
 
     const now = new Date();
@@ -233,13 +290,17 @@ export class BusSearchComponent implements OnInit {
       return;
     }
 
+    const token = typeof localStorage === 'undefined' ? null : localStorage.getItem('authToken');
+    if (!token) {
+      this.columnVisibilityError = 'Your sign-in session is missing. Please sign in again to update the shared timetable layout.';
+      return;
+    }
+
     this.columnVisibility = nextVisibility;
     this.isSavingColumnVisibility = true;
     this.columnVisibilityError = null;
 
-    const headers = new HttpHeaders({
-      'X-User-Id': typeof localStorage === 'undefined' ? '' : localStorage.getItem('userId') || ''
-    });
+    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
     this.http.put<ScheduleColumnVisibility>(this.columnVisibilityApiUrl, nextVisibility, { headers }).subscribe({
       next: savedVisibility => {
         this.columnVisibility = this.normalizeColumnVisibility(savedVisibility);
@@ -265,6 +326,139 @@ export class BusSearchComponent implements OnInit {
         this.columnVisibilityError = 'Could not load the shared timetable layout. Showing all columns.';
       }
     });
+  }
+
+  isPastTripColumnVisible(column: PastTripColumn): boolean {
+    return this.pastTripColumnVisibility[column];
+  }
+
+  isOnlyVisiblePastTripColumn(column: PastTripColumn): boolean {
+    return this.pastTripColumnVisibility[column] &&
+      Object.values(this.pastTripColumnVisibility).filter(Boolean).length === 1;
+  }
+
+  onPastTripColumnVisibilityChange(column: PastTripColumn, event: Event): void {
+    const target = event.target;
+    if (target instanceof HTMLInputElement) {
+      this.setPastTripColumnVisibility(column, target.checked);
+    }
+  }
+
+  setPastTripColumnVisibility(column: PastTripColumn, visible: boolean): void {
+    if ((!visible && this.isOnlyVisiblePastTripColumn(column)) ||
+        this.pastTripColumnVisibility[column] === visible) {
+      return;
+    }
+
+    this.pastTripColumnVisibility = { ...this.pastTripColumnVisibility, [column]: visible };
+    this.pastTripColumnsError = null;
+    try {
+      const key = this.getPastTripColumnPreferencesKey();
+      if (key) {
+        localStorage.setItem(key, JSON.stringify(this.pastTripColumnVisibility));
+      }
+    } catch {
+      this.pastTripColumnsError = 'Could not save your past-trip column layout in this browser.';
+    }
+  }
+
+  loadPastTripColumnPreferences(): void {
+    if (typeof localStorage === 'undefined') {
+      return;
+    }
+
+    try {
+      const key = this.getPastTripColumnPreferencesKey();
+      const saved = key ? localStorage.getItem(key) : null;
+      this.pastTripColumnVisibility = this.normalizePastTripColumnVisibility(
+        saved ? JSON.parse(saved) as Partial<PastTripColumnVisibility> : null
+      );
+    } catch {
+      this.pastTripColumnVisibility = { ...DEFAULT_PAST_TRIP_COLUMNS };
+    }
+  }
+
+  togglePastTrips(): void {
+    this.showPastTrips = !this.showPastTrips;
+    if (this.showPastTrips && !this.pastTripsLoaded && !this.isLoadingPastTrips) {
+      this.refreshPastTrips();
+    }
+  }
+
+  refreshPastTrips(): void {
+    if (typeof localStorage === 'undefined') {
+      this.pastTripsError = 'Past trips can only be loaded in a browser.';
+      return;
+    }
+
+    const token = localStorage.getItem('authToken');
+    if (!token) {
+      this.pastTripsError = 'Your sign-in session is missing. Please sign in again to view past trips.';
+      return;
+    }
+
+    const today = new Date();
+    const fromDate = new Date(today);
+    fromDate.setUTCFullYear(fromDate.getUTCFullYear() - 10);
+    this.isLoadingPastTrips = true;
+    this.pastTripsError = null;
+
+    this.http.get<PastTripRow[]>(this.pastTripsApiUrl, {
+      headers: new HttpHeaders({ Authorization: `Bearer ${token}` }),
+      params: {
+        fromDate: this.formatDateParameter(fromDate),
+        toDate: this.formatDateParameter(today)
+      }
+    }).subscribe({
+      next: trips => {
+        this.pastTrips = trips;
+        this.pastTripsLoaded = true;
+        this.isLoadingPastTrips = false;
+      },
+      error: error => {
+        this.pastTripsError = error?.status === 401
+          ? 'Your sign-in session has expired. Please sign in again to view past trips.'
+          : 'Could not load past trips. Please try again.';
+        this.isLoadingPastTrips = false;
+      }
+    });
+  }
+
+  trackByTicketId(_index: number, row: PastTripRow): number {
+    return row.ticketId;
+  }
+
+  private getPastTripColumnPreferencesKey(): string | null {
+    if (typeof localStorage === 'undefined') {
+      return null;
+    }
+
+    const userId = localStorage.getItem('userId')?.trim();
+    return userId ? `hambaPastTripColumns:${userId}` : null;
+  }
+
+  private normalizePastTripColumnVisibility(
+    preferences: Partial<PastTripColumnVisibility> | null | undefined
+  ): PastTripColumnVisibility {
+    const candidate = preferences && typeof preferences === 'object' ? preferences : {};
+    const normalized = { ...DEFAULT_PAST_TRIP_COLUMNS };
+    for (const { key } of this.pastTripColumns) {
+      const value = candidate[key];
+      if (typeof value === 'boolean') {
+        normalized[key] = value;
+      }
+    }
+
+    return Object.values(normalized).some(Boolean)
+      ? normalized
+      : { ...DEFAULT_PAST_TRIP_COLUMNS };
+  }
+
+  private formatDateParameter(date: Date): string {
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(date.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   private normalizeColumnVisibility(

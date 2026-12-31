@@ -1,9 +1,12 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using Swashbuckle.AspNetCore;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using Azure.Core;
 using Azure.Identity;
 using Azure.Extensions.AspNetCore.Configuration.Secrets;
+using System.Text;
 using TheFactory.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -28,6 +31,26 @@ builder.Host.ConfigureAppConfiguration((context, config) =>
 
 // Add services to the container.
 builder.Services.AddControllers();
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = configuration["Jwt:Issuer"] ?? "hambaonline",
+            ValidateAudience = true,
+            ValidAudience = configuration["Jwt:Audience"] ?? "hambaonline-client",
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = configuration["Jwt:SigningKey"] is { Length: > 0 } signingKey
+                ? new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey))
+                : null,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(1)
+        };
+    });
+builder.Services.AddAuthorization();
 builder.Services.AddMemoryCache();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -42,6 +65,7 @@ builder.Services.AddScoped<IStaffService, StaffService>();
 builder.Services.AddScoped<IFinanceService, FinanceService>();
 builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
 builder.Services.AddScoped<IScheduleSettingsService, ScheduleSettingsService>();
+builder.Services.AddScoped<IPastTripService, PastTripService>();
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IPdfGeneratorService, PdfGeneratorService>();
@@ -83,6 +107,7 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
 app.UseCors(); // <-- Move here
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 

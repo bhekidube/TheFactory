@@ -43,6 +43,8 @@ describe('BusSearchComponent', () => {
     localStorage.removeItem('userName');
     localStorage.removeItem('userRole');
     localStorage.removeItem('userId');
+    localStorage.removeItem('authToken');
+    localStorage.removeItem('hambaPastTripColumns:42');
   });
 
   it('should create', () => {
@@ -66,6 +68,57 @@ describe('BusSearchComponent', () => {
     expect(fixture.nativeElement.querySelector('app-auth')).toBeNull();
     expect(fixture.nativeElement.querySelector('.account-card')?.textContent).toContain('Welcome back, Bheki');
     expect(fixture.nativeElement.querySelector('.account-card-role')?.textContent).toContain('OperatorAdmin');
+    expect(fixture.nativeElement.querySelector('#account-card-title')?.parentElement?.querySelector('.trip-action-btn')?.textContent)
+      .toContain('My Past Trips');
+  });
+
+  it('loads read-only past trips with the stored bearer token and renders no seat action', () => {
+    localStorage.setItem('userName', 'Bheki');
+    localStorage.setItem('userRole', 'Customer');
+    localStorage.setItem('userId', '42');
+    localStorage.setItem('authToken', 'validated-session-token');
+    fixture.detectChanges();
+
+    component.togglePastTrips();
+    const request = TestBed.inject(HttpTestingController).expectOne(req => req.url.endsWith('/api/me/trips'));
+    expect(request.request.method).toBe('GET');
+    expect(request.request.headers.get('Authorization')).toBe('Bearer validated-session-token');
+    expect(request.request.params.has('fromDate')).toBeTrue();
+    expect(request.request.params.has('toDate')).toBeTrue();
+    request.flush([{
+      ticketId: 12,
+      travelerUserId: 42,
+      tripId: 7,
+      serviceDate: '2026-10-12T00:00:00',
+      operatorName: 'Revival',
+      origin: 'Johannesburg',
+      destination: 'Bulawayo',
+      scheduledDepartureDateTime: '2026-10-12T10:30:00',
+      scheduledArrivalDateTime: '2026-10-12T18:00:00',
+      actualDepartureDateTime: null,
+      actualArrivalDateTime: null,
+      price: 120,
+      status: 'Ticketed'
+    }]);
+    fixture.detectChanges();
+
+    const table = fixture.nativeElement.querySelector('.past-trips-table') as HTMLTableElement;
+    expect(table).not.toBeNull();
+    expect(table.textContent).toContain('Johannesburg');
+    expect(table.textContent).toContain('Bulawayo');
+    expect(fixture.nativeElement.querySelector('.past-trips-section .trip-action-btn')).toBeNull();
+  });
+
+  it('keeps past-trip column preferences separate from the shared schedule layout', () => {
+    localStorage.setItem('userId', '42');
+
+    component.setPastTripColumnVisibility('price', false);
+
+    expect(component.pastTripColumnVisibility.price).toBeFalse();
+    expect(component.columnVisibility.price).toBeTrue();
+    expect(JSON.parse(localStorage.getItem('hambaPastTripColumns:42') || '{}')).toEqual(
+      jasmine.objectContaining({ price: false })
+    );
   });
 
   it('shows the cross-border marquee in two columns in the right sidebar', () => {
@@ -151,6 +204,7 @@ describe('BusSearchComponent', () => {
     localStorage.setItem('userName', 'Bheki');
     localStorage.setItem('userRole', 'SystemAdmin');
     localStorage.setItem('userId', '42');
+    localStorage.setItem('authToken', 'system-admin-session-token');
     component.searchResults = [{
       tripId: 7,
       operatorName: 'Revival',
@@ -188,7 +242,7 @@ describe('BusSearchComponent', () => {
 
     const updateRequest = http.expectOne(req => req.url.endsWith('/api/ScheduleSettings/columns'));
     expect(updateRequest.request.method).toBe('PUT');
-    expect(updateRequest.request.headers.get('X-User-Id')).toBe('42');
+    expect(updateRequest.request.headers.get('Authorization')).toBe('Bearer system-admin-session-token');
     expect(updateRequest.request.body).toEqual({
       bus: true,
       departure: true,

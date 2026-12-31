@@ -1,0 +1,26 @@
+@baseUrl = http://localhost:8080
+@travelerToken = replace-with-a-valid-traveler-jwt
+@systemAdminToken = replace-with-a-system-admin-jwt
+
+### Get the authenticated traveler's past trips
+GET {{baseUrl}}/api/me/trips?fromDate=2025-01-01&toDate=2026-12-31
+Authorization: Bearer {{travelerToken}}
+
+### Unauthenticated requests are rejected
+GET {{baseUrl}}/api/me/trips?fromDate=2025-01-01&toDate=2026-12-31
+
+### A regular traveler cannot request all-user history
+GET {{baseUrl}}/api/me/trips?includeAll=true&fromDate=2025-01-01&toDate=2026-12-31
+Authorization: Bearer {{travelerToken}}
+
+### SystemAdmin: get all ticketed trips in the date range
+GET {{baseUrl}}/api/me/trips?includeAll=true&fromDate=2025-01-01&toDate=2026-12-31
+Authorization: Bearer {{systemAdminToken}}
+
+### SystemAdmin: filter history by operator
+GET {{baseUrl}}/api/me/trips?operatorId=1&fromDate=2025-01-01&toDate=2026-12-31
+Authorization: Bearer {{systemAdminToken}}
+
+### An invalid date range is rejected
+GET {{baseUrl}}/api/me/trips?fromDate=2027-01-01&toDate=2026-12-31
+Authorization: Bearer {{travelerToken}}
