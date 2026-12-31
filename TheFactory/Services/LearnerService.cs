@@ -19,7 +19,7 @@ public sealed class LearnerService : ILearnerService
         _httpContextAccessor = httpContextAccessor;
     }
 
-    public async Task<IReadOnlyCollection<ClassDto>> GetClassesForCurrentSchoolAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyCollection<ClassDto>> GetClassesForCurrentSchoolAsync(int? academicYear = null, CancellationToken cancellationToken = default)
     {
         using var connection = await _sqlConnectionService.GetSqlConnectionAsync(cancellationToken);
         var tenantId = await ResolveTenantIdAsync(connection, cancellationToken);
@@ -30,17 +30,20 @@ public sealed class LearnerService : ILearnerService
 
         var classes = new List<ClassDto>();
         using (var command = new SqlCommand(
-                        @"SELECT c.Id, c.SchoolId, c.Name, c.Grade, c.TeacherId,
+                        @"SELECT c.Id, c.SchoolId, c.Name, c.Grade, c.TeacherId, c.AcademicYear,
                                          LTRIM(RTRIM(CONCAT(ISNULL(s.FirstName, ''), ' ', ISNULL(s.Surname, ''))))
               FROM institution.Class AS c
                             LEFT JOIN institution.Staff AS s
                                 ON s.Id = c.TeacherId
                              AND s.SchoolId = c.SchoolId
               WHERE c.SchoolId = @SchoolId
+                AND (@AcademicYear IS NULL OR c.AcademicYear = @AcademicYear)
               ORDER BY c.Name ASC;",
             connection))
         {
             command.Parameters.AddWithValue("@SchoolId", tenantId.Value);
+            command.Parameters.Add("@AcademicYear", SqlDbType.Int).Value =
+                academicYear.HasValue ? academicYear.Value : DBNull.Value;
 
             using var reader = await command.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
@@ -52,7 +55,8 @@ public sealed class LearnerService : ILearnerService
                     Name = reader.IsDBNull(2) ? string.Empty : reader.GetString(2),
                     Grade = reader.IsDBNull(3) ? string.Empty : reader.GetString(3),
                     TeacherId = reader.GetInt32(4),
-                    TeacherName = reader.IsDBNull(5) ? string.Empty : reader.GetString(5)
+                    AcademicYear = reader.GetInt32(5),
+                    TeacherName = reader.IsDBNull(6) ? string.Empty : reader.GetString(6)
                 });
             }
         }
@@ -78,6 +82,33 @@ public sealed class LearnerService : ILearnerService
         }
 
         return classes;
+    }
+
+    public async Task<IReadOnlyCollection<int>> GetAvailableClassYearsForCurrentSchoolAsync(CancellationToken cancellationToken = default)
+    {
+        using var connection = await _sqlConnectionService.GetSqlConnectionAsync(cancellationToken);
+        var tenantId = await ResolveTenantIdAsync(connection, cancellationToken);
+        if (!tenantId.HasValue)
+        {
+            return Array.Empty<int>();
+        }
+
+        using var command = new SqlCommand(
+            @"SELECT DISTINCT AcademicYear
+              FROM institution.Class
+              WHERE SchoolId = @SchoolId
+              ORDER BY AcademicYear DESC;",
+            connection);
+        command.Parameters.AddWithValue("@SchoolId", tenantId.Value);
+
+        var years = new List<int>();
+        using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            years.Add(reader.GetInt32(0));
+        }
+
+        return years;
     }
 
     public async Task<int> GetActiveClassCountForSchoolAsync(int schoolId, CancellationToken cancellationToken = default)
@@ -373,8 +404,8 @@ public sealed class LearnerService : ILearnerService
 
             var classId = await GetNextIdAsync(connection, transaction, "institution.Class", cancellationToken);
             using (var insertClassCommand = new SqlCommand(
-                @"INSERT INTO institution.Class (Id, SchoolId, Name, Grade, TeacherId)
-                  VALUES (@Id, @SchoolId, @Name, @Grade, @TeacherId);",
+                @"INSERT INTO institution.Class (Id, SchoolId, Name, Grade, TeacherId, AcademicYear)
+                  VALUES (@Id, @SchoolId, @Name, @Grade, @TeacherId, @AcademicYear);",
                 connection,
                 transaction))
             {
@@ -383,6 +414,7 @@ public sealed class LearnerService : ILearnerService
                 insertClassCommand.Parameters.AddWithValue("@Name", request.Name.Trim());
                 insertClassCommand.Parameters.AddWithValue("@Grade", request.Grade.Trim());
                 insertClassCommand.Parameters.AddWithValue("@TeacherId", request.TeacherId);
+                insertClassCommand.Parameters.AddWithValue("@AcademicYear", DateTime.UtcNow.Year);
                 await insertClassCommand.ExecuteNonQueryAsync(cancellationToken);
             }
 
@@ -428,6 +460,7 @@ public sealed class LearnerService : ILearnerService
                 SchoolId = tenantId.Value,
                 Name = request.Name.Trim(),
                 Grade = request.Grade.Trim(),
+                AcademicYear = DateTime.UtcNow.Year,
                 TeacherId = request.TeacherId,
                 LearnerIds = distinctLearners
             };
@@ -469,6 +502,7 @@ public sealed class LearnerService : ILearnerService
             using var updateCommand = new SqlCommand(
                 @"UPDATE institution.Class
                   SET Name = @Name, Grade = @Grade, TeacherId = @TeacherId
+                  OUTPUT INSERTED.AcademicYear
                   WHERE Id = @ClassId AND SchoolId = @SchoolId;",
                 connection,
                 transaction);
@@ -477,10 +511,12 @@ public sealed class LearnerService : ILearnerService
             updateCommand.Parameters.AddWithValue("@Name", request.Name.Trim());
             updateCommand.Parameters.AddWithValue("@Grade", request.Grade.Trim());
             updateCommand.Parameters.AddWithValue("@TeacherId", request.TeacherId);
-            if (await updateCommand.ExecuteNonQueryAsync(cancellationToken) == 0)
+            var academicYearResult = await updateCommand.ExecuteScalarAsync(cancellationToken);
+            if (academicYearResult is null || academicYearResult == DBNull.Value)
             {
                 return null;
             }
+            var academicYear = Convert.ToInt32(academicYearResult);
 
             using var learnersCommand = new SqlCommand(
                 @"SELECT LearnerId
@@ -506,6 +542,7 @@ public sealed class LearnerService : ILearnerService
                 SchoolId = tenantId.Value,
                 Name = request.Name.Trim(),
                 Grade = request.Grade.Trim(),
+                AcademicYear = academicYear,
                 TeacherId = request.TeacherId,
                 LearnerIds = learnerIds
             };

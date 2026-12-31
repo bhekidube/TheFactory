@@ -34,6 +34,9 @@ export class LearnerManagementComponent implements OnInit {
   sortColumn: string = '';
   sortDirection: 'asc' | 'desc' = 'asc';
   classes: ClassDto[] = [];
+  readonly currentAcademicYear = new Date().getUTCFullYear();
+  availableClassYears: number[] = [];
+  selectedClassYear: number | 'all' = this.currentAcademicYear;
   searchTerm = '';
   classSearchTerm = '';
   teacherSearchTerm = '';
@@ -110,6 +113,7 @@ export class LearnerManagementComponent implements OnInit {
       .subscribe(() => this.setCurrentSectionFromRoute());
 
     this.loadLearners();
+    this.loadAvailableClassYears();
     this.loadClasses();
     this.loadGrades();
   }
@@ -225,7 +229,11 @@ export class LearnerManagementComponent implements OnInit {
     this.loadingClasses = true;
     this.errorMessage = '';
 
-    this.learnerService.getClasses().subscribe({
+    const selectedYear = this.selectedClassYear;
+    this.learnerService.getClasses(
+      selectedYear === 'all' ? undefined : selectedYear,
+      selectedYear === 'all'
+    ).subscribe({
       next: classes => {
         this.classes = classes;
         this.loadingClasses = false;
@@ -235,6 +243,21 @@ export class LearnerManagementComponent implements OnInit {
         this.errorMessage = this.mapHttpError(err, 'Failed to load classes.');
       }
     });
+  }
+
+  loadAvailableClassYears(): void {
+    this.learnerService.getAvailableClassYears().subscribe({
+      next: years => {
+        this.availableClassYears = [...new Set([this.currentAcademicYear, ...years])].sort((a, b) => b - a);
+      },
+      error: err => {
+        this.errorMessage = this.mapHttpError(err, 'Failed to load available class years.');
+      }
+    });
+  }
+
+  onClassYearChange(): void {
+    this.loadClasses();
   }
 
   loadGrades(): void {

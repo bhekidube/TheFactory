@@ -486,10 +486,22 @@ public class ReportsController : ControllerBase
 
     [HttpGet("classes")]
     [ProducesResponseType(typeof(IReadOnlyCollection<ClassDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyCollection<ClassDto>>> GetClasses(CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyCollection<ClassDto>>> GetClasses(
+        [FromQuery] int? year,
+        [FromQuery] bool includeHistoric,
+        CancellationToken cancellationToken)
     {
-        var classes = await _learnerService.GetClassesForCurrentSchoolAsync(cancellationToken);
+        int? academicYear = includeHistoric ? null : year ?? DateTime.UtcNow.Year;
+        var classes = await _learnerService.GetClassesForCurrentSchoolAsync(academicYear, cancellationToken);
         return Ok(classes);
+    }
+
+    [HttpGet("classes/years")]
+    [ProducesResponseType(typeof(IReadOnlyCollection<int>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyCollection<int>>> GetAvailableClassYears(CancellationToken cancellationToken)
+    {
+        var years = await _learnerService.GetAvailableClassYearsForCurrentSchoolAsync(cancellationToken);
+        return Ok(years);
     }
 
     [HttpGet("schools/{schoolId:int}/classes/active-count")]

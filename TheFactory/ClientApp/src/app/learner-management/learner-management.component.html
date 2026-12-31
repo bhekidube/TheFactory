@@ -313,7 +313,19 @@
         <h2>Classes</h2>
         <p>Manage crèche classes, assigned teachers, and learner enrolments.</p>
       </div>
-      <button type="button" class="primary-btn" (click)="openAddClass()">+ Add Class</button>
+      <div class="classes-header-actions">
+        <label class="class-year-filter">
+          <span>Year</span>
+          <select
+            aria-label="Filter classes by year"
+            [(ngModel)]="selectedClassYear"
+            (ngModelChange)="onClassYearChange()">
+            <option *ngFor="let year of availableClassYears" [ngValue]="year">{{ year }}</option>
+            <option value="all">All Years</option>
+          </select>
+        </label>
+        <button type="button" class="primary-btn" (click)="openAddClass()">+ Add Class</button>
+      </div>
     </div>
 
     <div *ngIf="loadingClasses" class="state-card">Loading classes...</div>

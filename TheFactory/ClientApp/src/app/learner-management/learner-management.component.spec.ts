@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
+import { of } from 'rxjs';
 
 import { LearnerManagementComponent } from './learner-management.component';
 import { LearnerDto } from './learner-management.models';
@@ -7,17 +8,32 @@ import { LearnerManagementService } from '../services/learner-management.service
 
 describe('LearnerManagementComponent sorting', () => {
   let component: LearnerManagementComponent;
+  let learnerService: jasmine.SpyObj<LearnerManagementService>;
 
   beforeEach(async () => {
+    learnerService = jasmine.createSpyObj<LearnerManagementService>(
+      'LearnerManagementService',
+      ['getClasses', 'getAvailableClassYears']
+    );
+    learnerService.getClasses.and.returnValue(of([]));
+    learnerService.getAvailableClassYears.and.returnValue(of([]));
+
     await TestBed.configureTestingModule({
       imports: [RouterTestingModule],
-      providers: [{
-        provide: LearnerManagementService,
-        useValue: {}
-      }]
+      providers: [{ provide: LearnerManagementService, useValue: learnerService }]
     }).compileComponents();
 
     component = TestBed.createComponent(LearnerManagementComponent).componentInstance;
+  });
+
+  it('refetches classes for a selected year or all years', () => {
+    component.selectedClassYear = 2024;
+    component.onClassYearChange();
+    expect(learnerService.getClasses).toHaveBeenCalledWith(2024, false);
+
+    component.selectedClassYear = 'all';
+    component.onClassYearChange();
+    expect(learnerService.getClasses).toHaveBeenCalledWith(undefined, true);
   });
 
   it('sorts learner IDs numerically and toggles the sort direction', () => {

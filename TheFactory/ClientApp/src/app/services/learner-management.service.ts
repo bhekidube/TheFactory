@@ -117,8 +117,13 @@ export class LearnerManagementService {
     return this.http.get<LearnerDto[]>(`${this.baseUrl}/learners`, this.getRequestOptions());
   }
 
-  getClasses(): Observable<ClassDto[]> {
-    return this.http.get<ClassDto[]>(`${this.baseUrl}/classes`, this.getRequestOptions());
+  getClasses(year?: number, includeHistoric = false): Observable<ClassDto[]> {
+    const query = includeHistoric ? '?includeHistoric=true' : year ? `?year=${year}` : '';
+    return this.http.get<ClassDto[]>(`${this.baseUrl}/classes${query}`, this.getRequestOptions());
+  }
+
+  getAvailableClassYears(): Observable<number[]> {
+    return this.http.get<number[]>(`${this.baseUrl}/classes/years`, this.getRequestOptions());
   }
 
   getGrades(): Observable<GradeDto[]> {

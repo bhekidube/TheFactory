@@ -152,6 +152,7 @@ export interface ClassDto {
   schoolId: number;
   name: string;
   grade: string;
+  academicYear: number;
   teacherId: number;
   teacherName: string;
   learnerIds: number[];
