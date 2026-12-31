@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace TheFactory.Contracts;
 
 public sealed class LearnerDto
@@ -128,6 +130,8 @@ public sealed class CreateClassRequestDto
     public string Grade { get; set; } = string.Empty;
     public int TeacherId { get; set; }
     public IReadOnlyCollection<int> LearnerIds { get; set; } = Array.Empty<int>();
+    [Required, Range(1900, 9999, ErrorMessage = "Academic year must be between 1900 and 9999.")]
+    public int AcademicYear { get; set; }
 }
 
 public sealed class UpdateClassRequestDto
@@ -135,6 +139,8 @@ public sealed class UpdateClassRequestDto
     public string Name { get; set; } = string.Empty;
     public string Grade { get; set; } = string.Empty;
     public int TeacherId { get; set; }
+    [Required, Range(1900, 9999, ErrorMessage = "Academic year must be between 1900 and 9999.")]
+    public int AcademicYear { get; set; }
 }
 
 public sealed class ClassDto

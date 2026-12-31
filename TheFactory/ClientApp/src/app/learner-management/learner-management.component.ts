@@ -16,8 +16,7 @@ import {
   SubjectDto,
   SubjectScoreDto,
   SubjectScoreUpsertRequest,
-  TeacherLookupDto,
-  UpdateClassRequestDto
+  TeacherLookupDto
 } from './learner-management.models';
 import { LearnerManagementService } from '../services/learner-management.service';
 import { TableSortController } from '../table-sorting';
@@ -35,7 +34,7 @@ export class LearnerManagementComponent implements OnInit {
   sortDirection: 'asc' | 'desc' = 'asc';
   classes: ClassDto[] = [];
   readonly currentAcademicYear = new Date().getUTCFullYear();
-  availableClassYears: number[] = [];
+  availableClassYears: number[] = [this.currentAcademicYear];
   selectedClassYear: number | 'all' = this.currentAcademicYear;
   searchTerm = '';
   classSearchTerm = '';
@@ -46,6 +45,7 @@ export class LearnerManagementComponent implements OnInit {
   selectedTeacher: TeacherLookupDto | null = null;
   selectedLearners: LearnerLookupDto[] = [];
   selectedGrade = '';
+  selectedAcademicYear = 0;
   className = '';
   gradeOptions: string[] = [];
 
@@ -79,6 +79,7 @@ export class LearnerManagementComponent implements OnInit {
   editingLearnerId: number | null = null;
   classFormSubmitted = false;
   classNameTouched = false;
+  academicYearTouched = false;
   learnerFormSubmitted = false;
   loadingLearnerDocuments = false;
   uploadingLearnerDocument = false;
@@ -189,8 +190,23 @@ export class LearnerManagementComponent implements OnInit {
 
     return this.isClassNameValid
       && this.selectedGrade.trim().length > 0
+      && this.isAcademicYearValid
       && !!this.selectedTeacher
       && this.selectedTeacher.teacherId > 0;
+  }
+
+  get isAcademicYearValid(): boolean {
+    return Number.isInteger(this.selectedAcademicYear)
+      && this.selectedAcademicYear >= 1900
+      && this.selectedAcademicYear <= 9999;
+  }
+
+  get showAcademicYearValidationError(): boolean {
+    return (this.classFormSubmitted || this.academicYearTouched) && !this.isAcademicYearValid;
+  }
+
+  markAcademicYearTouched(): void {
+    this.academicYearTouched = true;
   }
 
   private setCurrentSectionFromRoute(): void {
@@ -248,7 +264,8 @@ export class LearnerManagementComponent implements OnInit {
   loadAvailableClassYears(): void {
     this.learnerService.getAvailableClassYears().subscribe({
       next: years => {
-        this.availableClassYears = [...new Set([this.currentAcademicYear, ...years])].sort((a, b) => b - a);
+        const nearbyYears = Array.from({ length: 7 }, (_, index) => this.currentAcademicYear - 5 + index);
+        this.availableClassYears = [...new Set([...nearbyYears, ...years])].sort((a, b) => b - a);
       },
       error: err => {
         this.errorMessage = this.mapHttpError(err, 'Failed to load available class years.');
@@ -501,6 +518,9 @@ export class LearnerManagementComponent implements OnInit {
   openAddClass(): void {
     this.clearMessages();
     this.resetClassForm();
+    this.selectedAcademicYear = this.selectedClassYear === 'all'
+      ? this.currentAcademicYear
+      : this.selectedClassYear;
     this.showClassForm = true;
   }
 
@@ -509,8 +529,10 @@ export class LearnerManagementComponent implements OnInit {
     this.editingClassId = schoolClass.id;
     this.classFormSubmitted = false;
     this.classNameTouched = false;
+    this.academicYearTouched = false;
     this.className = schoolClass.name;
     this.selectedGrade = schoolClass.grade;
+    this.selectedAcademicYear = schoolClass.academicYear;
     this.selectedTeacher = {
       teacherId: schoolClass.teacherId,
       name: schoolClass.teacherName,
@@ -612,7 +634,8 @@ export class LearnerManagementComponent implements OnInit {
       name: this.className.trim(),
       grade: this.selectedGrade.trim(),
       teacherId: this.selectedTeacher.teacherId,
-      learnerIds: this.selectedLearners.map(item => item.learnerId)
+      learnerIds: this.selectedLearners.map(item => item.learnerId),
+      academicYear: this.selectedAcademicYear
     };
 
     this.creatingClass = true;
@@ -620,15 +643,24 @@ export class LearnerManagementComponent implements OnInit {
       ? this.learnerService.updateClass(this.editingClassId, {
         name: payload.name,
         grade: payload.grade,
-        teacherId: payload.teacherId
-      } as UpdateClassRequestDto)
+        teacherId: payload.teacherId,
+        academicYear: payload.academicYear
+      })
       : this.learnerService.createClass(payload);
 
     request.subscribe({
-      next: () => {
+      next: savedClass => {
         this.creatingClass = false;
         this.showClassForm = false;
-        this.successMessage = this.editingClassId ? 'Class updated successfully.' : 'Class created successfully.';
+        const wasEditing = this.editingClassId !== null;
+        const filterChanged = this.selectedClassYear !== 'all'
+          && this.selectedClassYear !== savedClass.academicYear;
+        if (filterChanged) {
+          this.selectedClassYear = savedClass.academicYear;
+        }
+        this.successMessage = filterChanged
+          ? `${wasEditing ? 'Class updated' : 'Class created'} successfully. Showing ${savedClass.academicYear} classes.`
+          : (wasEditing ? 'Class updated successfully.' : 'Class created successfully.');
         this.editingClassId = null;
         this.resetClassForm();
         this.loadClasses();
@@ -1064,6 +1096,10 @@ export class LearnerManagementComponent implements OnInit {
       return 'Class grade is required.';
     }
 
+    if (!this.isAcademicYearValid) {
+      return 'Select a valid academic year.';
+    }
+
     if (!this.selectedTeacher || this.selectedTeacher.teacherId <= 0) {
       return 'Teacher is required.';
     }
@@ -1260,9 +1296,11 @@ export class LearnerManagementComponent implements OnInit {
   private resetClassForm(): void {
     this.classFormSubmitted = false;
     this.classNameTouched = false;
+    this.academicYearTouched = false;
     this.className = '';
     this.editingClassId = null;
     this.selectedGrade = '';
+    this.selectedAcademicYear = this.currentAcademicYear;
     this.teacherSearchTerm = '';
     this.learnerLookupSearchTerm = '';
     this.teacherLookupResults = [];

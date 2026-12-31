@@ -13,7 +13,7 @@ describe('LearnerManagementComponent sorting', () => {
   beforeEach(async () => {
     learnerService = jasmine.createSpyObj<LearnerManagementService>(
       'LearnerManagementService',
-      ['getClasses', 'getAvailableClassYears']
+      ['getClasses', 'getAvailableClassYears', 'createClass', 'updateClass']
     );
     learnerService.getClasses.and.returnValue(of([]));
     learnerService.getAvailableClassYears.and.returnValue(of([]));
@@ -34,6 +34,68 @@ describe('LearnerManagementComponent sorting', () => {
     component.selectedClassYear = 'all';
     component.onClassYearChange();
     expect(learnerService.getClasses).toHaveBeenCalledWith(undefined, true);
+  });
+
+  it('defaults the add form year to the grid year or the current year for all years', () => {
+    component.selectedClassYear = 2026;
+    component.openAddClass();
+    expect(component.selectedAcademicYear).toBe(2026);
+
+    component.selectedClassYear = 'all';
+    component.openAddClass();
+    expect(component.selectedAcademicYear).toBe(component.currentAcademicYear);
+  });
+
+  it('preserves the class year when editing and requires a valid year', () => {
+    component.openEditClass({
+      id: 8,
+      schoolId: 2,
+      name: 'Room 1',
+      grade: 'Grade 1',
+      academicYear: 2024,
+      teacherId: 3,
+      teacherName: 'Teacher',
+      learnerIds: []
+    });
+
+    expect(component.selectedAcademicYear).toBe(2024);
+    component.selectedAcademicYear = 0;
+    component.className = 'Room 1';
+    component.selectedGrade = 'Grade 1';
+    component.selectedTeacher = { teacherId: 3, name: 'Teacher', email: '', role: 'Teacher' };
+    expect(component.isClassFormSubmittable).toBeFalse();
+  });
+
+  it('sends the selected year and switches the grid filter to the saved class year', () => {
+    const savedClass = {
+      id: 9,
+      schoolId: 2,
+      name: 'Room 2',
+      grade: 'Grade 2',
+      academicYear: 2027,
+      teacherId: 4,
+      teacherName: 'Teacher',
+      learnerIds: []
+    };
+    learnerService.createClass.and.returnValue(of(savedClass));
+    component.selectedClassYear = 2026;
+    component.className = savedClass.name;
+    component.selectedGrade = savedClass.grade;
+    component.selectedAcademicYear = savedClass.academicYear;
+    component.selectedTeacher = {
+      teacherId: savedClass.teacherId,
+      name: savedClass.teacherName,
+      email: '',
+      role: 'Teacher'
+    };
+
+    component.saveClass();
+
+    expect(learnerService.createClass).toHaveBeenCalledWith(jasmine.objectContaining({
+      academicYear: savedClass.academicYear
+    }));
+    expect(component.selectedClassYear).toBe(savedClass.academicYear);
+    expect(learnerService.getClasses).toHaveBeenCalledWith(savedClass.academicYear, false);
   });
 
   it('sorts learner IDs numerically and toggles the sort direction', () => {

@@ -163,12 +163,14 @@ export interface CreateClassRequestDto {
   grade: string;
   teacherId: number;
   learnerIds: number[];
+  academicYear: number;
 }
 
 export interface UpdateClassRequestDto {
   name: string;
   grade: string;
   teacherId: number;
+  academicYear: number;
 }
 
 export interface ClassAssignedSubjectDto {

@@ -414,7 +414,7 @@ public sealed class LearnerService : ILearnerService
                 insertClassCommand.Parameters.AddWithValue("@Name", request.Name.Trim());
                 insertClassCommand.Parameters.AddWithValue("@Grade", request.Grade.Trim());
                 insertClassCommand.Parameters.AddWithValue("@TeacherId", request.TeacherId);
-                insertClassCommand.Parameters.AddWithValue("@AcademicYear", DateTime.UtcNow.Year);
+                insertClassCommand.Parameters.AddWithValue("@AcademicYear", request.AcademicYear);
                 await insertClassCommand.ExecuteNonQueryAsync(cancellationToken);
             }
 
@@ -460,7 +460,7 @@ public sealed class LearnerService : ILearnerService
                 SchoolId = tenantId.Value,
                 Name = request.Name.Trim(),
                 Grade = request.Grade.Trim(),
-                AcademicYear = DateTime.UtcNow.Year,
+                AcademicYear = request.AcademicYear,
                 TeacherId = request.TeacherId,
                 LearnerIds = distinctLearners
             };
@@ -501,7 +501,7 @@ public sealed class LearnerService : ILearnerService
 
             using var updateCommand = new SqlCommand(
                 @"UPDATE institution.Class
-                  SET Name = @Name, Grade = @Grade, TeacherId = @TeacherId
+                  SET Name = @Name, Grade = @Grade, TeacherId = @TeacherId, AcademicYear = @AcademicYear
                   OUTPUT INSERTED.AcademicYear
                   WHERE Id = @ClassId AND SchoolId = @SchoolId;",
                 connection,
@@ -511,6 +511,7 @@ public sealed class LearnerService : ILearnerService
             updateCommand.Parameters.AddWithValue("@Name", request.Name.Trim());
             updateCommand.Parameters.AddWithValue("@Grade", request.Grade.Trim());
             updateCommand.Parameters.AddWithValue("@TeacherId", request.TeacherId);
+            updateCommand.Parameters.AddWithValue("@AcademicYear", request.AcademicYear);
             var academicYearResult = await updateCommand.ExecuteScalarAsync(cancellationToken);
             if (academicYearResult is null || academicYearResult == DBNull.Value)
             {

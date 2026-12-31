@@ -573,6 +573,23 @@
         </label>
 
         <label>
+          Academic Year
+          <select
+            name="academicYear"
+            [(ngModel)]="selectedAcademicYear"
+            [attr.aria-invalid]="showAcademicYearValidationError"
+            (blur)="markAcademicYearTouched()"
+            (ngModelChange)="markAcademicYearTouched()"
+            required>
+            <option [ngValue]="0">Select an academic year</option>
+            <option *ngFor="let year of availableClassYears" [ngValue]="year">{{ year }}</option>
+          </select>
+          <div class="field-error" *ngIf="showAcademicYearValidationError">
+            Select a valid academic year.
+          </div>
+        </label>
+
+        <label>
           Teacher
           <input
             type="text"

@@ -583,9 +583,10 @@ public class ReportsController : ControllerBase
         if (request is null
             || string.IsNullOrWhiteSpace(request.Name)
             || string.IsNullOrWhiteSpace(request.Grade)
-            || request.TeacherId <= 0)
+            || request.TeacherId <= 0
+            || request.AcademicYear is < 1900 or > 9999)
         {
-            return BadRequest("Class name, grade, and teacher are required.");
+            return BadRequest("Class name, grade, teacher, and a valid academic year are required.");
         }
 
         try
@@ -1393,6 +1394,12 @@ public class ReportsController : ControllerBase
         if (request.TeacherId <= 0)
         {
             error = "Teacher is required.";
+            return false;
+        }
+
+        if (request.AcademicYear is < 1900 or > 9999)
+        {
+            error = "Academic year must be between 1900 and 9999.";
             return false;
         }
 
