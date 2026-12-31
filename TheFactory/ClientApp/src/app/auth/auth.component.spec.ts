@@ -16,6 +16,7 @@ describe('AuthComponent', () => {
   let loginWithGoogleSpy: jasmine.Spy;
   let completeGoogleRegistrationSpy: jasmine.Spy;
   let completeGoogleProfileSpy: jasmine.Spy;
+  let applyDevelopmentRoleOverrideSpy: jasmine.Spy;
   let httpTestingController: HttpTestingController;
 
   beforeEach(async () => {
@@ -25,6 +26,11 @@ describe('AuthComponent', () => {
     completeGoogleProfileSpy = jasmine.createSpy('completeGoogleProfile').and.returnValue(of({
       cellPhoneNo: '+263771234567'
     }));
+    applyDevelopmentRoleOverrideSpy = jasmine.createSpy('applyDevelopmentRoleOverride').and.callFake(() => {
+      if (!environment.production && localStorage.getItem('userId') && localStorage.getItem('authToken')) {
+        localStorage.setItem('userRole', 'SystemAdmin');
+      }
+    });
 
     await TestBed.configureTestingModule({
       declarations: [ AuthComponent ],
@@ -36,6 +42,7 @@ describe('AuthComponent', () => {
           loginWithGoogle: loginWithGoogleSpy,
           completeGoogleRegistration: completeGoogleRegistrationSpy,
           completeGoogleProfile: completeGoogleProfileSpy,
+          applyDevelopmentRoleOverride: applyDevelopmentRoleOverrideSpy,
           logout: () => undefined
         }
       }]
@@ -89,7 +96,7 @@ describe('AuthComponent', () => {
     expect(initializeGoogleSignInSpy).toHaveBeenCalledWith(buttonContainer, jasmine.any(Function), 'signup_with');
   });
 
-  it('places Google sign-up above the registration form and provisions a Customer account', () => {
+  it('places Google sign-up above the form and grants local development admin access after registration', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = spyOn(router, 'navigate').and.resolveTo(true);
     component.toggleRegister();
@@ -140,8 +147,9 @@ describe('AuthComponent', () => {
         cellPhoneNo: '+263771234567',
         alternateCellPhoneNo: '+263772345678'
       });
-    expect(localStorage.getItem('userRole')).toBe('Customer');
+    expect(localStorage.getItem('userRole')).toBe('SystemAdmin');
     expect(localStorage.getItem('authToken')).toBe('customer-session-token');
+    expect(applyDevelopmentRoleOverrideSpy).toHaveBeenCalled();
     expect(navigateSpy).toHaveBeenCalledWith(['/']);
   });
 

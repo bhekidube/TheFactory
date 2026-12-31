@@ -3,7 +3,9 @@ using TheFactory.Contracts;
 
 namespace TheFactory.Services;
 
-public sealed class ScheduleSettingsService(SqlConnectionService sqlConnectionService) : IScheduleSettingsService
+public sealed class ScheduleSettingsService(
+    SqlConnectionService sqlConnectionService,
+    IWebHostEnvironment environment) : IScheduleSettingsService
 {
     public async Task<ScheduleColumnVisibilityResponse> GetColumnVisibilityAsync(
         CancellationToken cancellationToken)
@@ -66,6 +68,12 @@ public sealed class ScheduleSettingsService(SqlConnectionService sqlConnectionSe
 
     public async Task<bool> IsSystemAdminAsync(int userId, CancellationToken cancellationToken)
     {
+        if (environment.IsDevelopment())
+        {
+            // TODO: Dev-only: skip the database role assignment for local admin workflows.
+            return userId > 0;
+        }
+
         using var connection = await sqlConnectionService.GetSqlConnectionAsync(cancellationToken);
         using var command = new SqlCommand(
             @"SELECT CASE WHEN EXISTS (

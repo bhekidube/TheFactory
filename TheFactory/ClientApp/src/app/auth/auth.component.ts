@@ -335,6 +335,7 @@ export class AuthComponent implements OnInit, AfterViewInit {
     if (response.token) {
       localStorage.setItem('authToken', response.token);
     }
+    this.authService.applyDevelopmentRoleOverride();
     if (returnHome) {
       localStorage.setItem('cellPhoneNo', response.cellPhoneNo!);
     }

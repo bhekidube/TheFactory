@@ -6,6 +6,7 @@ using Swashbuckle.AspNetCore.SwaggerGen;
 using Azure.Core;
 using Azure.Identity;
 using Azure.Extensions.AspNetCore.Configuration.Secrets;
+using System.Security.Claims;
 using System.Text;
 using TheFactory.Services;
 
@@ -35,6 +36,21 @@ builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = context =>
+            {
+                if (builder.Environment.IsDevelopment() &&
+                    context.Principal?.Identity is ClaimsIdentity identity &&
+                    !identity.HasClaim(identity.RoleClaimType, "SystemAdmin"))
+                {
+                    // TODO: Dev-only: allow locally authenticated users to access admin workflows.
+                    identity.AddClaim(new Claim(identity.RoleClaimType, "SystemAdmin"));
+                }
+
+                return Task.CompletedTask;
+            }
+        };
         options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {

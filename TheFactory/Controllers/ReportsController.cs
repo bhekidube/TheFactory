@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Data.SqlClient;
 using System.Data;
 using System.Globalization;
@@ -34,17 +35,20 @@ public class ReportsController : ControllerBase
     private readonly IReportService _reportService;
     private readonly IPdfGeneratorService _pdfGeneratorService;
     private readonly SqlConnectionService _sqlConnectionService;
+    private readonly IWebHostEnvironment _environment;
 
     public ReportsController(
         ILearnerService learnerService,
         IReportService reportService,
         IPdfGeneratorService pdfGeneratorService,
-        SqlConnectionService sqlConnectionService)
+        SqlConnectionService sqlConnectionService,
+        IWebHostEnvironment environment)
     {
         _learnerService = learnerService;
         _reportService = reportService;
         _pdfGeneratorService = pdfGeneratorService;
         _sqlConnectionService = sqlConnectionService;
+        _environment = environment;
     }
 
     [HttpGet("schools")]
@@ -1281,6 +1285,12 @@ public class ReportsController : ControllerBase
 
     private bool IsSystemAdminRequest()
     {
+        if (_environment.IsDevelopment() && GetRequestUserId().HasValue)
+        {
+            // TODO: Dev-only: treat a locally signed-in request as SystemAdmin.
+            return true;
+        }
+
         if (!Request.Headers.TryGetValue("X-User-Role", out var roleHeader))
         {
             return false;
@@ -1295,6 +1305,12 @@ public class ReportsController : ControllerBase
         if (!userId.HasValue)
         {
             return false;
+        }
+
+        if (_environment.IsDevelopment())
+        {
+            // TODO: Dev-only: bypass the database role assignment for local admin workflows.
+            return true;
         }
 
         using var command = new SqlCommand(

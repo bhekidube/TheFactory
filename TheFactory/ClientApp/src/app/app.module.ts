@@ -1,5 +1,5 @@
 import { BrowserModule } from '@angular/platform-browser';
-import { NgModule } from '@angular/core';
+import { APP_INITIALIZER, NgModule } from '@angular/core';
 import { LottieModule } from 'ngx-lottie';
 import player from 'lottie-web';
 export function playerFactory() {
@@ -51,6 +51,11 @@ import { StaffManagementComponent } from './staff-management/staff-management.co
 import { FinanceDashboardComponent } from './finance-dashboard/finance-dashboard.component';
 import { DocumentsComponent } from './documents/documents.component';
 import { TableSortPipe } from './table-sorting';
+import { AuthService } from './services/auth.service';
+
+export function initializeDevelopmentRole(authService: AuthService): () => void {
+  return () => authService.applyDevelopmentRoleOverride();
+}
 
 @NgModule({
   declarations: [
@@ -108,7 +113,12 @@ import { TableSortPipe } from './table-sorting';
     MatIconModule,
     LottieModule.forRoot({ player: playerFactory })
   ],
-  providers: [],
+  providers: [{
+    provide: APP_INITIALIZER,
+    useFactory: initializeDevelopmentRole,
+    deps: [AuthService],
+    multi: true
+  }],
   bootstrap: [AppComponent]
 })
 export class AppModule { }

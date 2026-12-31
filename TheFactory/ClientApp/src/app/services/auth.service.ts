@@ -78,6 +78,19 @@ export class AuthService {
     @Inject(PLATFORM_ID) private readonly platformId: object
   ) {}
 
+  applyDevelopmentRoleOverride(): void {
+    if (environment.production || !isPlatformBrowser(this.platformId)) {
+      return;
+    }
+
+    const userId = localStorage.getItem('userId')?.trim();
+    const token = localStorage.getItem('authToken');
+    if (userId && token) {
+      // TODO: Dev-only: expose local admin UI to authenticated development sessions.
+      localStorage.setItem('userRole', 'SystemAdmin');
+    }
+  }
+
   initializeGoogleSignIn(
     buttonContainer: HTMLElement,
     onCredential: (credential: string) => void,
